@@ -3,6 +3,7 @@
   python tests/usb_install.py [folder of SPAppstore]"""
 import glob
 import os
+import re
 import shutil
 import sys
 sys.dont_write_bytecode = True
@@ -17,6 +18,7 @@ import part_usb as U  # noqa: E402
 from part_arbiter import Arbiter  # noqa: E402
 
 mine, = glob.glob(os.path.join(HERE, "build", "car", "*.vbf"))
+VERSION = int(re.search(r"(?m)^Version\s*=\s*(\d+)", open(os.path.join(HERE, "app.conf"), encoding="utf-8").read()).group(1))
 certs = os.path.join(H.WORK, "certs"); H.make_certs(certs)
 for live in (False, True):
     tag = "while the unit runs: " if live else "at the next start: "
@@ -28,7 +30,7 @@ for live in (False, True):
         stick = os.path.join(root, "UH1"); os.makedirs(stick)
         shutil.copy(mine, stick); name = os.path.basename(mine)
         f = U.entry(U.look(), name)
-        H.check(tag + "listed as Weather, 0x000000D3, new", (f["name"], f["id"], f["state"], f["versionCode"]) == ("Weather", "0x000000D3", "available", 3), f)
+        H.check(tag + "listed as Weather, 0x000000D3, new", (f["name"], f["id"], f["state"], f["versionCode"]) == ("Weather", "0x000000D3", "available", VERSION), f)
         s = U.install(name)
         app = os.path.join(root, "HDD3", "Qt", "0x000000D3", "app")
         H.check(tag + "installed without an error", s["job"]["error"] == "" and s["job"]["live"] == live, s["job"])

@@ -2,7 +2,7 @@
 
 A weather app for the Volvo Sensus head unit (IHU, Windows Embedded Compact 7 with Qt 5.1, software 3.0 and 3.2). It fits the half screen on the home screen and full screen.
 
-**0.1.3-beta. It has not been tried in a car yet.** Versions before 0.1.2 crash on a 3.0.
+**0.1.4.** It works in a car with an IHU 3.2. Nobody has tried it in one with a 3.0 yet. Versions before 0.1.2 crash on a 3.0.
 
 > [!CAUTION]
 > Unofficial software can damage the head unit; you use this at your own risk. Do not use it while driving.

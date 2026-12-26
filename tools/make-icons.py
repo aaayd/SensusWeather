@@ -1,11 +1,13 @@
 #!/usr/bin/env python3
 """Makes the app's pictures. The results are in the repository, so this is only needed to change them.
 
+  python tools/make-icons.py                 only assets/, from the pictures in qml/wx
   python tools/make-icons.py <meteocons svg folder "fill"> <folder with node_modules/@resvg/resvg-js>
 
 qml/wx/<name>-<64|256>.png   Meteocons by Bas Milius (MIT): cropped a little, and the rain in a lighter blue, as the
                              original is hard to see on a blue sky
 assets/tile-<name>.png       the same for the collapsed tile on the home screen
+The unit scales the whole canvas, so what is drawn in assets/ takes up only 68 % of it, as in Homebrew: SIZES.
 assets/*.png, qml/wx/glow.png  the app's own icon and the light behind the sun"""
 import os
 import re
@@ -21,8 +23,9 @@ NAMES = """clear-day clear-night mostly-clear-day mostly-clear-night partly-clou
 overcast-drizzle overcast-sleet extreme-sleet rain overcast-rain extreme-rain snow overcast-snow extreme-snow
 partly-cloudy-day-rain partly-cloudy-night-rain partly-cloudy-day-snow partly-cloudy-night-snow
 thunderstorms-overcast-rain thunderstorms-hail""".split()
+SIZES = {"app_pane": (84, 56), "icon": (84, 56), "mini": (80, 54), "tile_icon": (176, 120)}      # canvas, drawing
 JS = """const {Resvg}=require('@resvg/resvg-js'),fs=require('fs');const [a,o]=process.argv.slice(2);
-for(const f of fs.readdirSync(a))for(const w of [64,176,256]){const s=fs.readFileSync(a+'/'+f,'utf8');
+for(const f of fs.readdirSync(a))for(const w of [64,256]){const s=fs.readFileSync(a+'/'+f,'utf8');
 fs.writeFileSync(o+'/'+f.slice(0,-4)+'-'+w+'.png',new Resvg(s,{fitTo:{mode:'width',value:w}}).render().asPng())}"""
 
 
@@ -50,10 +53,24 @@ def weather(src, resvg):
         for n in NAMES:
             for w in (64, 256):
                 Image.open(os.path.join(o, "%s-%d.png" % (n, w))).save(os.path.join(WX, "%s-%d.png" % (n, w)), optimize=True)
-            Image.open(os.path.join(o, n + "-176.png")).save(os.path.join(ASSETS, "tile-%s.png" % n), optimize=True)
 
 
-def app_icon(size):
+def centred(pic, canvas):
+    im = Image.new("RGBA", (canvas, canvas))
+    im.alpha_composite(pic, ((canvas - pic.width) // 2, (canvas - pic.height) // 2))
+    return im
+
+
+def tiles():
+    canvas, size = SIZES["tile_icon"]
+    for n in NAMES:
+        pic = Image.open(os.path.join(WX, n + "-256.png")).convert("RGBA")
+        pic = pic.crop(pic.getchannel("A").getbbox())
+        k = size / max(pic.size)
+        centred(pic.resize((round(pic.width * k), round(pic.height * k)), Image.LANCZOS), canvas).save(os.path.join(ASSETS, "tile-%s.png" % n), optimize=True)
+
+
+def app_icon(canvas, size):
     s = size * 6
     im = Image.new("RGBA", (s, s))
     for y in range(s):                                      # the sky
@@ -64,7 +81,7 @@ def app_icon(size):
     mask = Image.new("L", (s, s))
     ImageDraw.Draw(mask).rounded_rectangle((0, 0, s - 1, s - 1), s * 0.22, fill=255)
     im.putalpha(mask)
-    return im.resize((size, size), Image.LANCZOS)
+    return centred(im.resize((size, size), Image.LANCZOS), canvas)
 
 
 def glow():
@@ -76,8 +93,10 @@ def glow():
 
 for d in (WX, ASSETS):
     os.makedirs(d, exist_ok=True)
-weather(sys.argv[1], sys.argv[2])
-glow()
-for name, size in (("app_pane.png", 84), ("icon.png", 84), ("mini.png", 80), ("tile_icon.png", 176)):
-    app_icon(size).save(os.path.join(ASSETS, name), optimize=True)
+if len(sys.argv) > 2:
+    weather(sys.argv[1], sys.argv[2])
+    glow()
+tiles()
+for name, (canvas, size) in SIZES.items():
+    app_icon(canvas, size).save(os.path.join(ASSETS, name + ".png"), optimize=True)
 print("made", len(os.listdir(WX)) + len(os.listdir(ASSETS)), "pictures")
