@@ -25,7 +25,8 @@ BR = os.path.join(HERE, "third_party", "bearssl")
 BR_SRC = sorted(glob.glob(os.path.join(BR, "src", "**", "*.c"), recursive=True))
 BR_INC = ["-I", os.path.join(BR, "inc"), "-I", os.path.join(BR, "src")]
 CORE = sorted(glob.glob(os.path.join(HERE, "core", "**", "*.c"), recursive=True))
-HEADERS = glob.glob(os.path.join(HERE, "core", "**", "*.h"), recursive=True)
+APPLOG = os.path.join(HERE, "ihu", "applog.h")          # the log folder all apps share, in both programs
+HEADERS = glob.glob(os.path.join(HERE, "core", "**", "*.h"), recursive=True) + [APPLOG]
 INC = ["-I", os.path.join(HERE, "core")]
 WARN = ["-Wall", "-Wextra", "-Wno-missing-field-initializers"]
 VIEW = [os.path.join(HERE, "view", f) for f in ("main.cpp", "shell.cpp", "network.cpp", "unit.cpp", "stick_logs.cpp")]
@@ -97,7 +98,7 @@ def ihu():
     objs = compile_all(tc.cc, tc.cflags + ["-w"] + br_flags, BR_SRC, os.path.join(out, "bearssl"), "the IHU (BearSSL)")
     objs += compile_all(tc.cc, tc.cflags + INC + br_flags + WARN + ["-DST_IHU", "-I", os.path.join(HERE, "ihu")] + flags(),
                         CORE, os.path.join(out, "core"), "the IHU", HEADERS + [CONF])
-    vh = glob.glob(os.path.join(HERE, "view", "*.h")) + [os.path.join(HERE, "core", "net", "permit.h"), os.path.join(HERE, "core", "link.h"), CONF]
+    vh = glob.glob(os.path.join(HERE, "view", "*.h")) + [os.path.join(HERE, "core", "net", "permit.h"), os.path.join(HERE, "core", "link.h"), CONF, APPLOG]
     cxx = tc.cflags + tc.cxxflags + ["-Wall", "-I", os.path.join(HERE, "view")] + flags()
     objs += compile_all(tc.cxx, cxx, [os.path.join(HERE, "view", "svc_qt.cpp")], os.path.join(out, "svc"), "the IHU (service registration)", vh)
     svc = tc.link("SensusWeatherService.exe", objs, ["coredll", "ws2", "qtcore"])

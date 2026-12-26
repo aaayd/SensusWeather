@@ -273,6 +273,7 @@ def user():
         s = until(lambda s: s["places"][0]["known"], "state", 10); check("a position from the unit gets its name", "Australia" in s["places"][0]["sub"], s["places"][0])
         f = until(lambda f: f["data"], "forecast", 45); check("and its forecast", f["data"] and abs(f["data"]["latitude"] + 33.87) < .3, call("GET", "state")["error"])
         l = "\n".join(open(os.path.join(os.path.dirname(APP), "data", "weather.log"), encoding="utf-8", errors="replace")); asked = l.count("permit: asking"); check("the host is asked for and granted anew for every job", asked >= 3 and asked - l.count("permit: granted") <= 1, l[-900:])
+        shared = open(os.path.join(ROOT, "HDD3", "homebrew", "logs", "Weather", "service.log"), encoding="utf-8", errors="replace").read(); check("the log is in the folder all apps share too", shared.startswith("==== Weather service, 20") and "listening on" in shared, shared[:200])
     except Exception: check("no surprise", False, traceback.format_exc())
     results.append(None)
 

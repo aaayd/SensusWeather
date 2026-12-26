@@ -30,6 +30,7 @@ static int start(const char *root, const char *app_dir, u16 port, const char *se
   pl_mkdirs(g_data);
   st_fmt(path, sizeof path, "%s\\weather.log", g_data);
   pl_log_open(path);
+  pl_log_share("Weather", "service");
   pl_log("Weather " ST_VERSION " starting in %s", g_app);
   if (link) g_link = pl_shared(link, sizeof *g_link);
   if (!g_link) g_link = pl_alloc(sizeof *g_link);     /* without the screen's half: no position, no units, no tile */
