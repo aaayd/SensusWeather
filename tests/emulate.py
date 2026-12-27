@@ -19,6 +19,7 @@ import time
 import traceback
 import urllib.parse
 import urllib.request
+import zlib
 
 import pefile
 from unicorn import Uc, UcError, UC_ARCH_ARM, UC_HOOK_CODE, UC_MODE_ARM
@@ -42,7 +43,7 @@ uc.ctl_set_cpu_model({"A9": UC_CPU_ARM_CORTEX_A9, "A15": UC_CPU_ARM_CORTEX_A15}[
 base = pe.OPTIONAL_HEADER.ImageBase
 uc.mem_map(base, (pe.OPTIONAL_HEADER.SizeOfImage + 0xFFFF) & ~0xFFFF)
 uc.mem_write(base, bytes(pe.get_memory_mapped_image()))
-uc.mem_map(HEAP, HEAP_SIZE); uc.mem_map(STACKS, STACK * 8); uc.mem_map(STUBS, 0x10000)
+uc.mem_map(HEAP, HEAP_SIZE); uc.mem_map(STACKS, STACK * 32); uc.mem_map(STUBS, 0x10000)
 uc.reg_write(UC_ARM_REG_C1_C0_2, uc.reg_read(UC_ARM_REG_C1_C0_2) | 0xF << 20); uc.reg_write(UC_ARM_REG_FPEXC, 0x40000000)
 names = []
 for e in pe.DIRECTORY_ENTRY_IMPORT:
@@ -58,7 +59,7 @@ class Again(Exception): pass
 
 class Thread:
     def __init__(self, n, pc, r0=0, r2=0):
-        self.pc, self.regs, self.v = pc, [r0, 0, r2] + [0] * 10 + [STACKS + STACK * (n + 1) - 64, STUBS + 0xFFF0, MODE | (0x20 if pc & 1 else 0)], [0] * 32
+        self.pc, self.regs, self.v = pc, [r0, 0, r2] + [0] * 10 + [STACKS + STACK * (n % 32 + 1) - 64, STUBS + 0xFFF0, MODE | (0x20 if pc & 1 else 0)], [0] * 32
         self.wait, self.dead = None, False
 
 
@@ -272,6 +273,10 @@ def user():
         link = named["SensusWeatherLink"]; uc.mem_write(link + 12, struct.pack("<ii", -121932000, 544752000)); w32(link + 8, 2)      # -33.87, 151.32
         s = until(lambda s: s["places"][0]["known"], "state", 10); check("a position from the unit gets its name", "Australia" in s["places"][0]["sub"], s["places"][0])
         f = until(lambda f: f["data"], "forecast", 45); check("and its forecast", f["data"] and abs(f["data"]["latitude"] + 33.87) < .3, call("GET", "state")["error"])
+        r = until(lambda r: r["error"] or r["all"] and len(r["frames"]) == r["all"] and r["cover"], "radar", 60); check("the radar of the last hour from the real RainViewer", len(r["frames"]) == 7 and r["lat"] == -33.87 and not r["error"], (r, log[-8:]))
+        get = lambda of: urllib.request.urlopen("http://127.0.0.1:%d/api/radar/picture?of=%s&id=%d" % (port, of, r["id"]), timeout=60).read()
+        b = get("map"); z = zlib.decompress(b[b.index(b"IDAT") + 4:-16]); dot = lambda x, y: z[y * 188 + 1 + x // 4] >> (6 - 2 * (x & 3)) & 3
+        check("the map: Sydney's land in the west, the sea in the east", len(z) == 748 * 188 and dot(100, 374) == 1 and dot(700, 374) == 0, (len(z), dot(100, 374), dot(700, 374))); check("and a picture on it", get(r["frames"][-1])[:4] == b"\x89PNG")
         l = "\n".join(open(os.path.join(os.path.dirname(APP), "data", "weather.log"), encoding="utf-8", errors="replace")); asked = l.count("permit: asking"); check("the host is asked for and granted anew for every job", asked >= 3 and asked - l.count("permit: granted") <= 1, l[-900:])
         shared = open(os.path.join(ROOT, "HDD3", "homebrew", "logs", "Weather", "service.log"), encoding="utf-8", errors="replace").read(); check("the log is in the folder all apps share too", shared.startswith("==== Weather service, 20") and "listening on" in shared, shared[:200])
     except Exception: check("no surprise", False, traceback.format_exc())

@@ -7,7 +7,7 @@ import subprocess
 import sys
 import time
 
-PARTS = "full half start wrong units".split()
+PARTS = "full half start wrong units radar".split()
 if len(sys.argv) < 2:
     jobs = [(p, subprocess.Popen([sys.executable, os.path.abspath(__file__), p], stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, encoding="utf-8", env=dict(os.environ, PYTHONIOENCODING="utf-8"))) for p in PARTS]
     bad = 0
@@ -34,7 +34,7 @@ def cut(s):
 
 def scrolls(i):
     while i:
-        if i.property("contentY") is not None: return True
+        if i.property("contentY") is not None or i.clip(): return True      # or what goes over the edge is cut off
         i = i.parentItem()
     return False
 
@@ -139,6 +139,20 @@ def wrong():
     s.place(False); s.wait(0.4); check("with nothing but temperatures it still shows them", s.says("14°") and not s.warnings, (s.warnings[:4], s.texts()[:20])); s.picture("wrong-bare")
     u.kill(); s.wait(4); check("the service gone: the last weather stays", s.says("14°"))
     u.start(); check("and it is found again", s.until(lambda: s.core.property("silent") == 0, 8)); u.end()
+
+
+def radar():
+    m, u = ready(dict(code=61, soon=[.2, .4])); s = Screen(u, False, OUT); land = lambda n: s.find(n) is not None and s.find(n).property("progress") == 1 and s.find(n).implicitWidth() > 500
+    s.tap("radar"); check("the radar opens", s.core.property("page") == "radar" and s.until(lambda: land("land") and land("rain:0")), (s.texts(), s.warnings[:3])); s.until(lambda: s.says("min ago")); s.wait(0.3)
+    check("place, source, age", s.says("Gothenburg") and s.says("RainViewer.com") and s.says("min ago") and s.says("20 km"), s.texts()); tidy(s, "radar"); s.picture("radar-full")
+    w = s.find("when").property("text"); s.wait(1.5); check("it stands still by itself", s.find("when").property("text") == w); s.tap("play"); seen = set()
+    for _ in range(50): s.wait(0.1); seen.add(s.find("when").property("text"))
+    check("Play shows the whole hour", len(seen) == 7, seen); s.tap("play"); w = s.find("when").property("text"); s.wait(1.8); check("and Pause stops it", s.find("when").property("text") == w)
+    s.tap("out"); check("further away", s.until(lambda: s.says("50 km") and land("land") and land("rain:0")), s.texts()); s.wait(0.4); tidy(s, "radar 6"); s.picture("radar-6"); s.tap("out"); s.until(lambda: s.says("100 km") and land("rain:0")); s.wait(0.4); s.picture("radar-5"); n = len(m.asked); s.tap("out"); s.wait(0.5); check("no further", len(m.asked) == n)
+    s.tap("in"); s.tap("in"); s.until(lambda: s.says("20 km") and land("rain:0")); s.place(True); s.wait(0.6); tidy(s, "radar half"); s.picture("radar-half")
+    s.tap("back"); s.wait(0.3); s.tap("radar"); check("from the half screen too", s.until(lambda: land("land"))); u.post("online", on=0); s.tap("back")
+    u.add("sydney"); s.core.setProperty("page", "radar"); s.wait(1.5); check("offline: the map, and why nothing is on it", s.until(lambda: s.says("turned off in the settings")), s.texts()); s.picture("radar-offline"); u.post("online", on=1); m.status = 500; check("a failure is told", s.until(lambda: s.says("answered 500")), s.texts())
+    m.status = 200; check("and passes", s.until(lambda: s.says("min ago"), 20), s.texts()); w = [x for x in s.warnings if "Error transferring" not in x]; check("no complaints from the QML", not w, w[:5])      # a picture that was on its way when the zoom changed is gone; u.end()
 
 
 def units():

@@ -27,7 +27,7 @@ Item {
             T { visible: app.st !== null && app.st.error !== ""; width: parent.width; kind: "small"; wrapMode: Text.Wrap; color: "#ffe3a6"; text: app.st ? "Last problem: " + app.st.error : "" }
             T {
                 width: parent.width; kind: "small"; wrapMode: Text.Wrap; lineHeight: 1.15
-                text: "Weather " + (app.st ? app.st.version : "") + "\nForecasts: Open-Meteo.com (CC BY 4.0), free for non-commercial use. It gets the position of the place shown, rounded to about 1 km, and nothing else about you or the car.\nPlace names: GeoNames (CC BY 4.0). Weather pictures: Meteocons by Bas Milius (MIT)."
+                text: "Weather " + (app.st ? app.st.version : "") + "\nForecasts: Open-Meteo.com (CC BY 4.0), free for non-commercial use. It gets the position of the place shown, rounded to about 1 km, and nothing else about you or the car.\nRain radar: RainViewer.com, for personal use. It gets the same when the radar is opened. Map: Natural Earth.\nPlace names: GeoNames (CC BY 4.0). Weather pictures: Meteocons by Bas Milius (MIT)."
             }
         }
     }

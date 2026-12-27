@@ -114,7 +114,7 @@ def ihu():
 def content(app):
     """what both the package and the stand-in unit of the tests need next to the service"""
     os.makedirs(os.path.join(app, "content"), exist_ok=True)
-    shutil.copy(os.path.join(HERE, "content", "places.tsv"), os.path.join(app, "content"))
+    for f in ("places.tsv", "map.bin"): shutil.copy(os.path.join(HERE, "content", f), os.path.join(app, "content"))
     shutil.copy(os.path.join(HERE, "content", "cacert.pem"), app)          # Mozilla's roots, as certifi has them: renew it now and then
 
 

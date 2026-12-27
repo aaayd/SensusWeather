@@ -13,6 +13,8 @@ extern link_block *g_link;
 void places_init(const char *path);
 int places_search(const char *text, st_buf *b, u32 most);              /* adds a JSON array; how many */
 double places_near(int lat, int lon, char *name, u32 namecap, char *sub, u32 subcap);      /* the nearest place, and how many km; -1: no table */
+void places_around(int lat, int lon, int half, st_buf *b, u32 most);      /* the largest places in a square: a JSON array of [name, lat, lon] */
+double cosine(double degrees);                        /* 0 to 90 */
 void places_tidy(void);                               /* gives the memory back when nobody has asked for a while */
 
 /* ---- weather.c -------------------------------------------------------------------------------------- */
@@ -37,5 +39,11 @@ const char *weather_remove(u32 id);
 const char *weather_refresh(void);
 const char *weather_overview(void);
 const char *weather_find(const char *text);
+
+/* ---- radar.c ---------------------------------------------------------------------------------------- */
+int radar_work(const char *server, int lat, int lon, int may);      /* may: go online */
+void radar_json(st_buf *b, u32 zoom);                 /* asking for it is what keeps the radar going */
+void radar_names_json(st_buf *b);
+int radar_picture(const char *what, u32 id, st_buf *b);
 
 int api_serve(u16 port);

@@ -121,7 +121,7 @@ Item {
     // ---- the screens
 
     Loader { anchors.fill: parent; visible: app.page === ""; source: !app.st ? "" : !app.place || !app.m ? "Welcome.qml" : app.tile ? "Half.qml" : "Full.qml" }
-    Loader { anchors.fill: parent; source: app.page === "places" ? "Places.qml" : app.page === "search" ? "Search.qml" : app.page === "settings" ? "Settings.qml" : app.page === "day" ? "Day.qml" : "" }
+    Loader { anchors.fill: parent; source: app.page === "places" ? "Places.qml" : app.page === "search" ? "Search.qml" : app.page === "settings" ? "Settings.qml" : app.page === "day" ? "Day.qml" : app.page === "radar" ? "Radar.qml" : "" }
 
     T {
         visible: !app.st; anchors.centerIn: parent; width: parent.width - 80; horizontalAlignment: Text.AlignHCenter; wrapMode: Text.Wrap

@@ -10,6 +10,7 @@ import struct
 import subprocess
 import sys
 import tempfile
+import zlib
 import threading
 import time
 import urllib.error
@@ -68,14 +69,33 @@ def make_forecast(code=2, temp=14.0, swing=5.0, rain=(), night=False, wind=5.0, 
                   "snowfall_sum": [2.1 if mix[i % len(mix)] in (71, 73) else 0 for i in d], "wind_speed_10m_max": [wind * 3.6 + 8 + i for i in d], "wind_gusts_10m_max": [gusts * 3.6 + 9 + i for i in d], "wind_direction_10m_dominant": [225 + i * 10 for i in d]}}
 
 
+def make_picture(dot, side=512):
+    """a PNG as RainViewer sends it. dot(x, y): (red, green, blue, alpha)"""
+    rows = b"".join(b"\0" + b"".join(bytes(dot(x * 8 + 4, y * 8 + 4)) * 8 for x in range(side // 8)) for y in range(side // 8) for _ in range(8))
+    part = lambda k, d: struct.pack(">I", len(d)) + k + d + struct.pack(">I", zlib.crc32(k + d))
+    return b"\x89PNG\r\n\x1a\n" + part(b"IHDR", struct.pack(">IIBBBBB", side, side, 8, 6, 0, 0, 0)) + part(b"IDAT", zlib.compress(rows)) + part(b"IEND", b"")
+
+
+def rain(k):
+    """a shower that comes nearer with each picture"""
+    def dot(x, y):
+        d = math.hypot(x - 120 - 22 * k, (y - 150 - 9 * k) * 1.4) / 130 + 0.12 * math.sin(x / 17) * math.cos(y / 13)
+        for most, c in ((0.18, (255, 68, 0, 255)), (0.32, (255, 170, 0, 255)), (0.45, (0, 85, 136, 255)), (0.7, (0, 119, 170, 255)), (0.9, (0, 163, 224, 255)), (1.1, (136, 221, 238, 255))):
+            if d < most: return c
+        return (0, 0, 0, 0)
+    return dot
+
+
 class Meteo:
-    """plays api., geocoding-api. and air-quality-api.open-meteo.com"""
+    """plays api., geocoding-api. and air-quality-api.open-meteo.com, and api. and tilecache.rainviewer.com"""
 
     def __init__(self):
         me = self
         self.asked, self.status, self.body, self.delay, self.cut = [], 200, None, 0, False
         self.forecast = make_forecast()
         self.air = {"current": {"time": int(time.time()), "european_aqi": 28, "us_aqi": 41, "pm2_5": 6.1, "pm10": 11.0, "ozone": 60, "nitrogen_dioxide": 9}}
+        self.radar = {"version": "2.0", "host": "https://tilecache.rainviewer.com", "radar": {"past": [{"time": int(time.time()) // 600 * 600 - 600 * (12 - i), "path": "/v2/radar/%012x" % (i + 77)} for i in range(13)], "nowcast": []}}
+        self.pictures, self.missing = {}, set()
         self.found = [{"name": "Smögen", "latitude": 58.3551, "longitude": 11.2249, "country": "Sweden", "admin1": "Västra Götaland"}]
 
         class H(BaseHTTPRequestHandler):
@@ -88,7 +108,14 @@ class Meteo:
                 q = dict(urllib.parse.parse_qsl(q, keep_blank_values=True))
                 me.asked.append((path, q, dict(self.headers)))
                 time.sleep(me.delay)
-                if path == "/v1/search": o = {"results": me.found} if me.found else {"generationtime_ms": 0.5}
+                if path.startswith("/v2/"):
+                    what = path.split("/")[3]; b = b"no picture"
+                    if what not in me.missing:
+                        if path not in me.pictures: me.pictures[path] = make_picture(rain(int(what, 16) - 83) if path.startswith("/v2/radar/") else lambda x, y: (0, 0, 0, 255 if x > 420 and y < 90 else 0))
+                        b = me.pictures[path]
+                    self.send_response(404 if what in me.missing else me.status); self.send_header("Content-Length", str(len(b))); self.end_headers(); self.wfile.write(b); return
+                if path == "/public/weather-maps.json": o = me.radar
+                elif path == "/v1/search": o = {"results": me.found} if me.found else {"generationtime_ms": 0.5}
                 elif path == "/v1/air-quality": o = me.air
                 elif "," in q.get("latitude", ""): o = [dict(me.forecast, latitude=float(x)) for x in q["latitude"].split(",")]
                 else: o = me.forecast
@@ -170,6 +197,12 @@ class Unit:
                 return json.loads(r.read())
         except urllib.error.HTTPError as e:
             return dict(json.loads(e.read()), http=e.code)
+
+    def picture(self, of, view):
+        """(status, kind, body)"""
+        try:
+            with urllib.request.urlopen("http://127.0.0.1:%d/api/radar/picture?of=%s&id=%d" % (self.port, of, view), timeout=20) as r: return r.status, r.headers["Content-Type"], r.read()
+        except urllib.error.HTTPError as e: return e.code, "", b""
 
     def get(self, path, **q): return self.call("GET", path, **q)
     def post(self, path, **q): return self.call("POST", path, **q)

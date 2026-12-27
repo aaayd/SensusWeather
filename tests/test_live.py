@@ -1,5 +1,7 @@
 #!/usr/bin/env python3
-"""The real service against the real Open-Meteo: TLS, certificate, the whole query. Needs the internet; asks four times."""
+"""The real service against the real Open-Meteo: TLS, certificate, the whole query. Needs the internet; and RainViewer; asks a dozen times."""
+import time
+
 from harness import Unit, check, finish
 
 u = Unit()
@@ -27,6 +29,9 @@ u.add("malmö")
 u.post("overview")
 o = u.until(lambda o: o["data"], 30, "overview")
 check("the overview of two places", len(o["data"]) == 2 and len(o["ids"]) == 2, str(o)[:300])
+u.post("select", id=u.get("state")["places"][0]["id"])
+r = u.until(lambda r: u.get("state") and r["error"] or r["all"] and len(r["frames"]) == r["all"] and r["cover"], 40, "radar?zoom=7")
+check("the radar of the last hour from the real RainViewer", len(r["frames"]) == 7 and r["cover"] and not r["error"] and time.time() - r["frames"][-1] < 2400, r)
 print(u.log())
 u.end()
 finish()

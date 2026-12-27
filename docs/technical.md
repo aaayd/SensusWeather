@@ -20,6 +20,18 @@ They share two small blocks of memory: `core/net/permit.h` (the network) and `co
 * Kept on the disk as it came. Without a connection the last one is shown with its age, and "now" is then taken from what it foretold for this hour.
 * `qml/Wx.js` turns it into what the screens show, and picks the one line under the weather (ice, fog, gusts, when rain starts or stops).
 
+## The radar
+
+`core/radar.c`, `qml/Radar.qml`. The page asks `/api/radar` every second or so, and only that keeps the radar going: six seconds after the last time nothing more is fetched, and a minute later the memory is given back.
+
+* `api.rainviewer.com/public/weather-maps.json` lists the pictures, one every 10 minutes. The last seven are fetched from the host it names (only `*.rainviewer.com` is accepted), the newest first, then the mask of where there is no radar, then the older ones.
+* RainViewer draws 512 x 512 around any position (`/{size}/{z}/{lat}/{lon}/2/1_1.png`), so nothing has to be put together. Its free service has zoom 7 at most and one set of colours, wants to be named on the screen, and is for personal use.
+* The map is drawn by the service from `content/map.bin` (`tools/make-map.py`, Natural Earth 1:10m) as a PNG with four colours, and the names come from `places.tsv`. Both programs only talk over `127.0.0.1`; `/api/radar/picture?of=map|cover|<time>&id=<view>` gives the pictures.
+* When the place is the car, the middle stays until the car has gone about 17 km from it at the closest zoom.
+* It shows how much rain the radars see, not the wind in it: RainViewer has no Doppler velocities.
+
+The new hosts, `api.` and `tilecache.rainviewer.com`, have not been seen to be let out by a car.
+
 ## Getting out of the unit
 
 As Homebrew does it, which works in a car (its `docs/network-requirements.md`), with its code: `core/net/`, `core/platform/{sockets,firewall_ihu,route_ihu}.c`, `view/network.cpp` and `view/permit_view.h` differ from it only in names and texts, the User-Agent, and one function that asks if the screen is there.

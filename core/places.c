@@ -142,7 +142,7 @@ int places_search(const char *text, st_buf *b, u32 most)
   return (int)done;
 }
 
-static double cosine(double degrees)
+double cosine(double degrees)
 {
   double x = degrees * 0.017453292519943295, s = x * x;
   return 1 - s / 2 * (1 - s / 12 * (1 - s / 30 * (1 - s / 56 * (1 - s / 90))));
@@ -181,4 +181,33 @@ double places_near(int lat, int lon, char *name, u32 namecap, char *sub, u32 sub
   root *= 0.11132;                                    /* thousandths of a degree to km */
   if (root > 400) { name[0] = sub[0] = 0; return -1; }      /* at sea: no name for it */
   return root;
+}
+
+void places_around(int lat, int lon, int half, st_buf *b, u32 most)
+{
+  const char *t, *p;
+  double c = cosine((lat < 0 ? -lat : lat) / 1000.0) * 1.15;      /* a square on the map covers less from north to south */
+  int high = (int)(half * (c > 1 ? 1 : c)), d;
+  u32 n = 0;
+  char one[60];
+  row r;
+  sb_str(b, "[");
+  pl_lock();
+  t = table();
+  if (t) {
+    for (p = t; *p == '#'; ) { while (*p && *p != '\n') p++; if (*p) p++; }
+    while (p && *p && n < most) {                      /* the table has the largest first */
+      p = next(p, &r);
+      if (!r.f[5]) continue;
+      d = whole(r.f[4]) - lat;
+      if (d > high || d < -high) continue;
+      d = whole(r.f[5]) - lon;
+      if (d > 180000) d -= 360000; else if (d < -180000) d += 360000;
+      if (d > half || d < -half) continue;
+      take(one, sizeof one, r.f[0], r.len[0]);
+      sb_str(b, n++ ? ",[" : "["); sb_json(b, one); sb_fmt(b, ",%d,%d]", whole(r.f[4]), lon + d);
+    }
+  }
+  pl_unlock();
+  sb_str(b, "]");
 }
