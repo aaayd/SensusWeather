@@ -128,8 +128,15 @@ class Unit:
             s.bind(("127.0.0.1", 0))
             self.port = s.getsockname()[1]
         self.server, self.proc, self.permit = server, None, permit
-        self.link_name = "SensusWeatherTest%d" % self.port if link else None
-        self.link = mmap.mmap(-1, self.LINK.size, tagname=self.link_name) if link else None
+        self.link_name = self.link = None
+        if link and os.name == "nt":
+            self.link_name = "SensusWeatherTest%d" % self.port
+            self.link = mmap.mmap(-1, self.LINK.size, tagname=self.link_name)
+        elif link:                                             # posix.c maps a file
+            self.link_name = "/tmp/weather%d" % self.port      # short: the service takes 79 letters
+            with open(self.link_name, "w+b") as f:
+                f.truncate(self.LINK.size)
+                self.link = mmap.mmap(f.fileno(), self.LINK.size)
         self.start()
 
     def start(self):
@@ -149,7 +156,9 @@ class Unit:
 
     def end(self):
         self.kill()
-        if self.link: self.link.close()
+        if self.link:
+            self.link.close()
+            if os.name != "nt": os.remove(self.link_name)
         shutil.rmtree(self.root, ignore_errors=True)
 
     def log(self): return open(os.path.join(self.data, "weather.log"), encoding="utf-8", errors="replace").read()

@@ -25,6 +25,8 @@ BR = os.path.join(HERE, "third_party", "bearssl")
 BR_SRC = sorted(glob.glob(os.path.join(BR, "src", "**", "*.c"), recursive=True))
 BR_INC = ["-I", os.path.join(BR, "inc"), "-I", os.path.join(BR, "src")]
 CORE = sorted(glob.glob(os.path.join(HERE, "core", "**", "*.c"), recursive=True))
+# on Linux and macOS posix.c stands in for all the Windows files of platform/
+PC = CORE if os.name == "nt" else [f for f in CORE if os.sep + "platform" + os.sep not in f or f.endswith("posix.c")]
 APPLOG = os.path.join(HERE, "ihu", "applog.h")          # the log folder all apps share, in both programs
 HEADERS = glob.glob(os.path.join(HERE, "core", "**", "*.h"), recursive=True) + [APPLOG]
 INC = ["-I", os.path.join(HERE, "core")]
@@ -77,9 +79,12 @@ def host():
     cc = toolchain.zig("cc")
     cpu = "-mcpu=baseline"                                   # for any PC, not only the one it is built on
     br = compile_all(cc, [cpu, "-O2", "-w"] + BR_INC, BR_SRC, os.path.join(out, "bearssl"), "the PC (BearSSL)")
-    objs = compile_all(cc, [cpu, "-O2", "-g"] + WARN + INC + BR_INC + flags(), CORE, os.path.join(out, "core"), "the PC", HEADERS + [CONF])
+    objs = compile_all(cc, [cpu, "-O2", "-g"] + WARN + INC + BR_INC + flags(), PC, os.path.join(out, "core"), "the PC", HEADERS + [CONF])
     exe = os.path.join(out, "weathersvc.exe")
-    toolchain.run_rsp(cc, [cpu, "-o", exe] + objs + br + ["-lws2_32"], out)
+    toolchain.run_rsp(cc, [cpu, "-o", exe] + objs + br + (["-lws2_32"] if os.name == "nt" else ["-lpthread"]), out)
+    if os.name != "nt":
+        print("built", exe)
+        return exe
     pt = os.path.join(out, "permit-test.exe")
     toolchain.run_rsp(toolchain.zig("c++"), [cpu, "-O1", "-Wall", "-o", pt, os.path.join(HERE, "tests", "permit-test.cpp")], out)
     print("built", exe)
