@@ -456,7 +456,7 @@ static void worker(void *arg)
   (void)arg;
   for (;; pl_sleep(150)) {
     place p, *s;
-    int what = 0;
+    int what = 0, lat, lon, may;
     pl_lock();
     follow_car();
     tile();
@@ -467,11 +467,13 @@ static void worker(void *arg)
       else if (g_over_want) what = 3;
       else if (s && g_fc.text && !g_wait_ms && shown() && pl_unix() - g_air.at >= FRESH_AIR && (!g_air_waits || pl_ticks() - g_air_tried > g_air_waits)) { p = *s; what = 4; }
     }
+    lat = s ? s->lat : NOWHERE; lon = s ? s->lon : NOWHERE; may = g_online && permit_view();
     pl_unlock();
     if (what == 1) do_find();
     else if (what == 2) do_forecast(p);
     else if (what == 3) do_overview();
     else if (what == 4) do_air(p);
+    else if (radar_work(g_server, lat, lon, may)) what = 5;
     else places_tidy();
     if (what) permit_release();                        /* after every job, as Homebrew does: the next one registers its host anew */
   }

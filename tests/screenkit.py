@@ -4,7 +4,7 @@ import re
 import sys
 
 os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
-os.environ.setdefault("QT_QPA_FONTDIR", r"C:\Windows\Fonts")
+if os.name == "nt": os.environ.setdefault("QT_QPA_FONTDIR", r"C:\Windows\Fonts")
 os.environ.setdefault("QT_LOGGING_RULES", "qt.qpa.*=false")
 try:
     from PySide6.QtCore import QEventLoop, QPoint, QPointF, Qt, QTimer, QUrl
@@ -37,7 +37,7 @@ def lacking():
 class Screen:
     def __init__(self, unit, tile=False, pictures=None):
         self.app = QGuiApplication.instance() or QGuiApplication([])
-        self.app.setFont(QFont("Segoe UI"))      # a plain font, about as wide as the unit's; without this it is the first in the folder
+        self.app.setFont(QFont("Segoe UI" if os.name == "nt" else "Open Sans"))      # a plain font, about as wide as the unit's; without this it is the first in the folder
         self.warnings, self.pictures = [], pictures
         self.view = QQuickView()
         self.view.engine().warnings.connect(lambda w: self.warnings.extend(x.toString() for x in w))

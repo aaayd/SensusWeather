@@ -3,10 +3,13 @@
 The parts do not depend on each other; without one all of them run at the same time."""
 import json
 import os
+import math
 import re
+import struct
 import subprocess
 import sys
 import time
+import zlib
 
 if len(sys.argv) < 2:
     here = os.path.abspath(__file__)
@@ -47,6 +50,43 @@ def consent():
     s = u.get("state")
     check("the choice is kept over a restart, and the forecast", s["online"] is False and s["asked"] and has(u.get("forecast")), s)
     u.end()
+
+
+def radar():
+    m = Meteo(); u = Unit(m, link=True); u.add("gothenburg"); look = lambda zoom=7: u.get("radar", zoom=zoom)
+    def wait(what, zoom=7, seconds=15): return u.until(lambda r: u.get("state") and what(r), seconds, "radar?zoom=%d" % zoom)
+    full = lambda n=7: lambda r: r["lat"] is not None and len(r["frames"]) == n and r["cover"]
+    ours = lambda: [p for p in m.paths() if not p.startswith("/v1/")]
+    r = wait(lambda r: r["map"]); time.sleep(0.5); check("without a yes: the map, but nothing is asked", r["map"] and m.asked == [], (r, m.asked))
+    time.sleep(7); u.post("online", on=1); u.until(lambda f: f["air"], path="forecast"); time.sleep(0.5); check("online, but the radar is closed: nothing is asked of it", not ours(), ours())
+    r = wait(full()); p = ours(); times = [x["time"] for x in m.radar["radar"]["past"]]
+    check("open: the last hour", r["frames"] == times[-7:] and r["all"] == 7 and r["error"] == "", r)
+    check("the list, the newest, where there is none, then back in time", p[0] == "/public/weather-maps.json" and p[1].startswith(m.radar["radar"]["past"][-1]["path"]) and p[2].startswith("/v2/coverage/0/") and p[3].startswith(m.radar["radar"]["past"][-2]["path"]) and len(p) == 9, p)
+    check("the same rounded position as for the forecast", p[1].endswith("/512/7/57.71/11.97/2/1_1.png") and p[2] == "/v2/coverage/0/512/7/57.71/11.97/0/0_0.png", p[1:3])
+    check("the pictures come through as they are", all(u.picture(t, r["id"]) == (200, "image/png", m.pictures[q["path"] + "/512/7/57.71/11.97/2/1_1.png"]) for t, q in zip(r["frames"], m.radar["radar"]["past"][-7:])))
+    check("no picture of another time or place", u.picture(5, r["id"])[0] == 404 and u.picture("map", r["id"] + 1)[0] == 404 and u.picture("x", r["id"])[0] == 404)
+    check("the forecast's address still answers in JSON", u.get("state")["online"])
+
+    def dots(r):
+        s, _, b = u.picture("map", r["id"]); o, z = 8, b""
+        while o < len(b):
+            n = struct.unpack(">I", b[o:o + 4])[0]; assert struct.unpack(">I", b[o + 8 + n:o + 12 + n])[0] == zlib.crc32(b[o + 4:o + 8 + n]); z += b[o + 8:o + 8 + n] if b[o + 4:o + 8] == b"IDAT" else b""; o += 12 + n
+        z = zlib.decompress(z); row = len(z) // 748; merc = lambda a: math.atanh(math.sin(math.radians(a))) / (2 * math.pi)
+        def at(lat, lon):
+            x = int(374 + ((lon - r["lon"] + 540) % 360 - 180) / 360 * 2 ** r["zoom"] * 748); y = int(374 - (merc(lat) - merc(r["lat"])) * 2 ** r["zoom"] * 748)
+            return z[y * row + 1 + x // 4] >> (6 - 2 * (x & 3)) & 3
+        return at
+    at = dots(r); check("the map: land and sea where they are", [at(*p) for p in ((57.7, 12.6), (57.5, 11.0), (57.3, 10.3), (58.0, 11.2))] == [1, 0, 1, 0], [at(*p) for p in ((57.7, 12.6), (57.5, 11.0), (57.3, 10.3), (58.0, 11.2))])
+    names = u.get("radar/names"); check("names on it, the largest first", names["id"] == r["id"] and names["names"][0][0] == "Göteborg" or names["names"][0][0] == "Gothenburg", names["names"][:3])
+    n = len(ours()); w = wait(full(), 6); check("another zoom: other pictures, and the old ones are gone", w["id"] != r["id"] and ours()[n].endswith("/512/6/57.71/11.97/2/1_1.png") and u.picture(times[-1], r["id"])[0] == 404, ours()[n:])
+    check("a zoom that RainViewer does not have is not asked for", look(8)["zoom"] == 6 and look(2)["zoom"] == 6); time.sleep(0.3)
+    n = len(ours()); time.sleep(8); check("closed: nothing more", len(ours()) == n)
+    m.missing = {m.radar["radar"]["past"][-3]["path"].split("/")[3]}; r = wait(full(6)); check("one picture is missing: the others are shown", r["all"] == 6 and times[-3] not in r["frames"], r); m.missing = set()
+    m.radar["host"] = "https://evil.example"; m.status = 500; u.add("suva"); r = wait(lambda r: r["error"]); check("a failure is told", "500" in r["error"], r); m.status = 200; r = wait(full(), 7, 20); check("and passes", r["error"] == "" and len(r["frames"]) == 7, r)
+    r = wait(full(), 6); at = dots(r); check("Fiji: land on both sides of the date line", [at(*p) for p in ((-17.8, 178.0), (-16.6, 179.4), (-16.9, -179.96), (-18.5, 179.9))] in ([1, 1, 1, 0], [1, 1, 3, 0]), [at(*p) for p in ((-17.8, 178.0), (-16.6, 179.4), (-16.9, -179.96), (-18.5, 179.9))])
+    u.post("add/car"); look(); u.gps(57.7, 11.97); r = wait(lambda r: r["lat"] == 57.7); i = r["id"]; u.gps(57.75, 12.05); r = wait(lambda r: r["here"] != [57.7, 11.97]); check("the car moves in the picture", r["id"] == i and r["here"][0] > 57.74, r)
+    u.gps(58.2, 12.05); r = wait(lambda r: r["id"] != i); check("and takes it along when it has gone some way", r["id"] != i and wait(lambda r: r["lat"])["lat"] == 58.2, r)
+    check("neither the position nor a strange server in the log", not [w for w in ("57.7", "11.97", "58.2", "evil") if w in u.log()], u.log()[-900:]); check("the log says how long the map took", "the map was drawn in" in u.log()); u.end()
 
 
 def permit():

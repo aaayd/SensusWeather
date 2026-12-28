@@ -63,6 +63,8 @@ static void log_json(st_buf *b)
   pl_free(text);
 }
 
+static int g_png;                                     /* the answer is a picture, not JSON */
+
 /* 1: b holds the answer */
 static int get(const char *path, const char *q, st_buf *b)
 {
@@ -73,6 +75,9 @@ static int get(const char *path, const char *q, st_buf *b)
   else if (st_eq(path, "/api/search")) { query(q, "q", text, sizeof text); sb_str(b, "{\"results\":"); places_search(text, b, 8); sb_str(b, "}"); }
   else if (st_eq(path, "/api/found")) weather_found_json(b);
   else if (st_eq(path, "/api/log")) log_json(b);
+  else if (st_eq(path, "/api/radar")) radar_json(b, (u32)number(q, "zoom", 0));
+  else if (st_eq(path, "/api/radar/names")) radar_names_json(b);
+  else if (st_eq(path, "/api/radar/picture")) { query(q, "of", text, sizeof text); g_png = radar_picture(text, (u32)number(q, "id", 0), b); return g_png; }
   else return 0;
   return 1;
 }
@@ -117,11 +122,11 @@ static void handle(int s)
   *end = 0;
   for (q = path; *q && *q != '?'; q++) {}
   if (*q) *q++ = 0;
-  sb_init(&out);
+  sb_init(&out); g_png = 0;
   if (is_post) { const char *e = post(path, q, &known); result(&out, e); if (!known) status = 404; }
   else if (!get(path, q, &out)) { sb_free(&out); sb_init(&out); status = 404; result(&out, "There is nothing at that address."); }
   if (out.failed) { sb_free(&out); sb_init(&out); status = 500; result(&out, "Not enough memory."); }
-  n = (u32)st_fmt(head, sizeof head, "HTTP/1.1 %d %s\r\nContent-Type: application/json; charset=utf-8\r\nContent-Length: %u\r\nCache-Control: no-store\r\nConnection: close\r\n\r\n", status, status == 200 ? "OK" : "Error", out.len);
+  n = (u32)st_fmt(head, sizeof head, "HTTP/1.1 %d %s\r\nContent-Type: %s\r\nContent-Length: %u\r\nCache-Control: no-store\r\nConnection: close\r\n\r\n", status, status == 200 ? "OK" : "Error", g_png ? "image/png" : "application/json; charset=utf-8", out.len);
   if (pl_send(s, head, n) == 0 && out.len) pl_send(s, out.p, out.len);
   sb_free(&out);
 }

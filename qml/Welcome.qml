@@ -21,7 +21,7 @@ Item {
         }
         T {
             visible: text !== ""; width: parent.width; horizontalAlignment: Text.AlignHCenter; wrapMode: Text.Wrap; font.pixelSize: app.tile ? 22 : 26; color: "#e4ffffff"
-            text: w.need === "online" ? "To show it, the app goes online with the car's internet connection. It tells the weather service Open-Meteo only the position of the place shown, rounded to about 1 km."
+            text: w.need === "online" ? "To show it, the app goes online with the car's internet connection. It tells the weather service Open-Meteo only the position of the place shown, rounded to about 1 km, and the radar service RainViewer the same when you open the radar."
                 : w.need === "place" ? "Search by name, or let it follow the car. You can add more later."
                 : w.need === "position" ? (w.gps === "missing" ? "This unit does not give it to apps. Search for a place instead." : w.gps === "none" ? "It may come when the car sees the sky. You can also search for a place." : "This can take a moment.")
                 : w.need === "off" ? "Going online is turned off, so there is no forecast."

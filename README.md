@@ -2,7 +2,7 @@
 
 A weather app for the Volvo Sensus head unit (IHU, Windows Embedded Compact 7 with Qt 5.1, software 3.0 and 3.2). It fits the half screen on the home screen and full screen.
 
-**0.1.4.** It works in a car with an IHU 3.2. Nobody has tried it in one with a 3.0 yet. Versions before 0.1.2 crash on a 3.0.
+**0.2.1.** New: a rain radar. It works in a car with an IHU 3.2, the radar too. Nobody has tried it in one with a 3.0 yet. Versions before 0.1.2 crash on a 3.0.
 
 > [!CAUTION]
 > Unofficial software can damage the head unit; you use this at your own risk. Do not use it while driving.
@@ -10,16 +10,18 @@ A weather app for the Volvo Sensus head unit (IHU, Windows Embedded Compact 7 wi
 | Half screen | Full screen |
 |---|---|
 | ![half](docs/half.png) | ![full](docs/full.png) |
+| ![The rain radar in the half screen](docs/radar-half.png) | ![The rain radar in full screen](docs/radar.png) |
 
 * The weather now, the next 24 hours, 10 days, and every day hour by hour
 * Rain in the next 3 hours by quarters of an hour, and one line with what matters on the road: ice, fog, gusts, when the rain starts or stops
+* Rain radar: the last hour on a map, at three zooms, wherever [RainViewer](https://www.rainviewer.com/) has radars
 * Wind, humidity, visibility, UV, pressure, sunrise and sunset, air quality
 * Up to 8 places, found without a connection, and "Where the car is"
 * The temperature on the collapsed tile
 * The units of the car's own settings, or your own choice
 * Shows the last forecast when there is no connection
 
-The app asks before it goes online. Open-Meteo then gets the position of the place shown, rounded to about 1 km. There is no account and no key.
+The app asks before it goes online. Open-Meteo then gets the position of the place shown, rounded to about 1 km. RainViewer gets the same position when you open the radar, and only then. The map under it is in the app. There is no account and no key.
 
 ## Installing
 
@@ -49,4 +51,4 @@ Tests: `tests/test_service.py`, `tests/test_places.py`, `tests/test_screens.py` 
 
 ## Licences
 
-This project's code: PolyForm Noncommercial 1.0.0, `LICENSE.md`. Forecasts by [Open-Meteo](https://open-meteo.com/) (CC BY 4.0, free for non-commercial use), pictures by [Meteocons](https://github.com/basmilius/meteocons) (MIT), places by [GeoNames](https://www.geonames.org/) (CC BY 4.0). All of it: [THIRD-PARTY.md](THIRD-PARTY.md).
+This project's code: PolyForm Noncommercial 1.0.0, `LICENSE.md`. Forecasts by [Open-Meteo](https://open-meteo.com/) (CC BY 4.0, free for non-commercial use), pictures by [Meteocons](https://github.com/basmilius/meteocons) (MIT), places by [GeoNames](https://www.geonames.org/) (CC BY 4.0), radar by [RainViewer](https://www.rainviewer.com/) (free for personal use), map outlines by [Natural Earth](https://www.naturalearthdata.com/) (public domain). All of it: [THIRD-PARTY.md](THIRD-PARTY.md).

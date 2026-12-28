@@ -6,9 +6,10 @@ import "Wx.js" as Wx
 Item {
     id: full
     property var n: app.m ? app.m.now : null
-    PlaceButton { x: 10; y: 8; most: parent.width - 180 }
+    PlaceButton { x: 10; y: 8; most: parent.width - 252 }
     Row {
         anchors.right: parent.right; anchors.rightMargin: 12; y: 8
+        Btn { objectName: "radar"; kind: "icon"; icon: "radar"; iconSize: 38; onClicked: app.page = "radar" }
         Btn { objectName: "refresh"; kind: "icon"; icon: "refresh"; busy: app.refreshing || (app.st !== null && app.st.busy === "forecast"); onClicked: app.refresh() }
         Btn { objectName: "settings"; kind: "icon"; icon: "settings"; onClicked: app.page = "settings" }
     }

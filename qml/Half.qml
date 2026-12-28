@@ -5,7 +5,8 @@ import "Wx.js" as Wx
 Item {
     id: half
     property var n: app.m ? app.m.now : null
-    PlaceButton { x: 10; y: 2; most: parent.width - 100 }
+    PlaceButton { x: 10; y: 2; most: parent.width - 172 }
+    Btn { objectName: "radar"; anchors.right: parent.right; anchors.rightMargin: 84; y: 2; kind: "icon"; icon: "radar"; iconSize: 40; onClicked: app.page = "radar" }
     Btn { objectName: "full"; anchors.right: parent.right; anchors.rightMargin: 12; y: 2; kind: "icon"; icon: "fullscreen"; iconSize: 44; onClicked: app.fullScreenAsked() }
 
     Pic { x: 14; y: 68; size: 140; code: half.n ? half.n.code : -1; day: half.n ? half.n.day : true }
